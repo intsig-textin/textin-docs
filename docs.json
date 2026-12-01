@@ -409,5 +409,19 @@
       "proxy": false,
       "display": "simple"
     }
-  }
+  },
+  "redirects": [
+    {
+      "source": "/ecosystem/skills-mcp",
+      "destination": "/xparse/v1/ecosystem/skills-mcp"
+    },
+    {
+      "source": "/ecosystem/cli-sdk",
+      "destination": "/xparse/v1/cli"
+    },
+    {
+      "source": "/ecosystem/rag-agent",
+      "destination": "/xparse/v1/ecosystem/rag-agent"
+    }
+  ]
 }
