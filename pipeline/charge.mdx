@@ -25,5 +25,5 @@ TextIn xParse 采用「按量计费」制，计费单位为“T币/页”。在�
 当您的免费额度使用完毕后，需要购买页数套餐包或[充值T币](https://www.textin.com/console/dashboard/userCenter/charge)使用。
 
 TextIn xParse 会根据您实际处理成功的文件页数进行计费扣减，处理失败的页数不计费。
-  - 您可以通过[`page_ranges`](/pipeline/parse#page-ranges)参数控制要处理的目标页数范围。
+  - 您可以通过[`page_ranges`](/pipeline/parse#page_ranges)参数控制要处理的目标页数范围。
   - 文档处理成功后，在返回的JSON结果中有[`stats.success_count`](/api-reference/endpoint/pipeline#response-stats-success-count)字段，即为处理成功的页数，您可以用于核验计费。
