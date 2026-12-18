@@ -1,0 +1,153 @@
+---
+title: "TextIn 常见问题：PDF 转 Markdown、API 报错和票据识别"
+sidebarTitle: "常见问题"
+description: "查 PDF 转 Markdown、API Key、支持格式和大小、40306 限流、抽取字段、发票验真等常见问题。"
+keywords:
+  - "PDF转MD"
+  - "PDF转Markdown"
+  - "pdf_to_markdown"
+  - "扫描件OCR"
+  - "接口限流"
+  - "40306"
+  - "page_rate"
+  - "跨页表格合并"
+  - "手写体"
+  - "印章识别"
+  - "归一化坐标"
+  - "image_id"
+  - "数电票"
+  - "全电票验真"
+  - "MCP鉴权"
+  - "apply_chart"
+  - "excel_base64"
+  - "PDF转Word只导出一页"
+  - "横版PDF坐标错位"
+  - "查询剩余额度"
+---
+
+想把 PDF 转成 Markdown、只提取几个字段，或者查一个报错？可以在站内搜索直接输入你遇到的词，比如 **扫描件 PDF**、**40306**、**跨页表格**、**全电票验真**，也可以用右侧目录找到对应问题。
+
+## 我想把文档转成可用的数据
+
+### PDF 怎么转成 Markdown？旧的 pdf_to_markdown 接口在哪？
+
+新项目从[同步解析 API](/api-reference/endpoint/xparse/v1/parse-sync)开始，结果在 `data.markdown`。如果代码里已经是 `/ai/service/v1/pdf_to_markdown`，看[旧版接口文档](/api-reference/endpoint/parse)。升级时不能只换地址：上传方式和返回结果位置都变了，见[新旧接口对照](/xparse/api-migration)。
+
+### 新版 xParse 还能传 `apply_chart` 吗？
+
+先看你请求的地址：`/ai/service/v1/pdf_to_markdown` 是旧接口，`/api/v1/xparse/parse/sync` 是新版同步解析。两个地址都有 `v1`。`apply_chart` 写在[旧版指南](/xparse/parse-quickstart)里，[新版解析参数](/xparse/v1/parse-config)没有列出它。不要照搬旧请求。如果你的目标是拿到图表里的数值，返回结果里出现 `chart` 只表示识别到图表，不等于已提取其中的数据。
+
+### 扫描件 PDF 也能转 Markdown 吗？为什么有些字没出来？
+
+可以。先用[解析配置](/xparse/v1/parse-config)里的 `scan` 模式试一页。它会把页面当图片识别；只读电子文字的 `parse` 模式不适合纯扫描件。先挑一页字迹清楚的做对照，再看模糊、盖章或歪斜处是否需要单独处理。
+
+### 以前用 `excel_base64` 下载 Excel，新版怎么拿文件？
+
+新版同步解析可以导出 Excel。在请求的 `config` 表单字段里，把 `"exports": [{"format": "xlsx"}]` 加到配置 JSON 的顶层，参见[导出配置](/xparse/v1/parse-config)。解析成功后，再看 `data.exports` 里 `format` 为 `xlsx` 的那一项。只有 `status` 为 `success` 才有文件。用同一应用的凭证，按[返回结构里的下载说明](/xparse/v1/parse-response)传入 `file.file_id` 原值（含 `.xlsx`），在 `expires_at` 前下载。若旧系统只收 Base64，可以把下载的文件字节转成 Base64；这不代表两版工作簿内容或排版完全一样。
+
+### 支持 Word、Excel、PPT、图片和 OFD 吗？
+
+[文件格式清单](/xparse/v1/quickstart)列出了 PDF、Word、Excel、PPT、常见图片、OFD 等输入。这个清单适用于文档解析，不代表每个接口或引擎都支持同样格式。例如 GUI 引擎只收指定图片格式，不收 PDF。
+
+### 一个文件最多多大、多少页？可以只解析第 3 到第 8 页吗？
+
+先看[页数和文件限制](/xparse/v1/parse-config)。新版文档列明：免费用户同步、异步每次均最多 100 页；付费用户同步最多 500 页、异步最多 2,000 页。只处理第 3 到第 8 页，把 `scope.page_range` 设为 `3-8`。文件大小和图片长宽另有限制；遇到 `40302` 或 `40304` 时，不要只改页数。
+
+### 解析大 PDF 经常超时，能先提交、稍后取结果吗？
+
+能。用[异步解析](/api-reference/endpoint/xparse/v1/parse-async)提交，记下 `job_id`，再[查询任务状态和结果](/api-reference/endpoint/xparse/v1/parse-async-status)。如果网页或网关返回 HTTP 504，不要把它当成文档解析业务错误码；先核对请求是否走了同步接口、什么时候超时。
+
+### 我只想要合同金额、发票号等字段，不想要整篇 Markdown
+
+用[智能抽取 V3](/api-reference/endpoint/extract-v3)，通过 `schema` 告诉 API 要哪些字段、各是什么类型。要保留全文、段落、表格或位置，才选[文档解析](/api-reference/endpoint/xparse/v1/parse-sync)。
+
+### 能直接用自然语言说“帮我抽这几个字段”吗？
+
+想先验证任务，可以在[在线工作台](/xparse/product-manual)试 Prompt 模式。接入 **抽取 V3 API** 时仍必须传 `schema`，不能把一段提示词当成独立请求参数。先用[抽取快速启动](/xparse/extract-quickstart-v3)里的字段示例跑一份样本。
+
+## 我在接 API，遇到了报错或额度问题
+
+### API Key 在哪拿？智能文档解析需要单独开通吗？
+
+到 TextIn 工作台的开发者信息页获取 App ID 和 Secret，放入[接口要求的请求头](/xparse/api-key)。如果返回 `40008`，到产品市场开通该接口对应的服务再试；`40101` 先查有没有传凭证，`40102` 查凭证是否有效，`40103` 查 IP 白名单。不要把 Secret 填进公开示例或聊天框。
+
+### 40306 是 QPS 超限，还是 PDF 页数太多？
+
+`40306` 可能是**每秒请求数**（QPS）或**一段时间内处理的页数**（page_rate）超限，并非单文件最大页数报错。很多小文件一起传，先降提交速率；长文件集中提交，同时控制批次页数和在途任务。按账号的实际限额做带退避的重试。见[错误码说明](/xparse/v1/parse-response)。
+
+### 上传失败：40302、40303、40304、40424 分别怎么处理？
+
+- `40302`：查文件体积和接口上限。
+- `40303`：查实际文件格式，不要只改扩展名。
+- `40304`：查图片宽高像素及长宽比。
+- `40424`：查所选页码是否超出原文件范围。
+
+见[返回和错误码](/xparse/v1/parse-response)。
+
+### HTTP 是 200，为什么依然失败？30203 要不要重试？
+
+还要检查响应里的业务 `code`，不能只看 HTTP 状态。`30203` 是基础服务故障，可以稍后重试；如果持续失败，记录接口、时间和 `x-request-id`，方便技术支持排查。不要把密钥或原始业务文件贴到公开渠道。见[返回和错误码](/xparse/v1/parse-response)。
+
+### 免费额度用完了怎么办？解析和抽取能用同一个套餐吗？
+
+解析和抽取是独立的接口，分别消耗对应额度。`40307` 先看当天的免费额度，`40003` 先看账户余额。先确认自己走的是工作台、解析 API 还是抽取 API，再查[计费说明和工作台入口](/xparse/charge)，不要用另一个产品的额度推算。
+
+### xParse 在哪儿看剩余额度？能通过 API 查吗？
+
+在 [xParse 工作台和计费说明](/xparse/charge)里，先从工作台左下角的账号菜单看余额，再确认你要查的是在线解析、Parse API，还是 Extract API 的额度。这里能确认的是工作台入口；如果你要自动查询额度，不要直接套用其他产品的用量接口。
+
+### xParse MCP 要不要登录？怎么授权？
+
+[官方远程 xParse MCP](/xparse/v1/ecosystem/skills-mcp)通过支持 OAuth 的客户端发起授权；用本地 npx 方式时，按文档在本地环境变量配置凭证。如果客户端没弹授权页，先确认你添加的是远程 HTTP 地址，不是本地命令。这里指的是 **xParse 产品 MCP**，不是文档站提供的文档索引。
+
+## 结果出来了，但不是我想要的
+
+### parse_mode 不传是什么？auto、scan、parse、lite、vlm 怎么选？
+
+电子 PDF 只读文字可试 `parse`，扫描件先试 `scan`，混合文件可显式选 `auto`。如需比较 `lite` 或 `vlm`，先用手头样本核对所需输出。旧版默认是 `scan`，不要据此推断新版行为。生产接入需要固定行为时，按[新版配置](/xparse/v1/parse-config)显式设置 `config.engine_params.parse_mode`。
+
+### 双栏 PDF 的阅读顺序乱了，换成 VLM 就会好吗？
+
+不一定。用同一页对比 `scan` 和 `vlm`；把重点放在列顺序、标题归属和表格是否被打散，不要只看有没有识别出文字。要自己渲染时，可以根据[页面里的元素顺序和坐标](/xparse/v1/parse-response)检查问题，必要时在应用中调整。
+
+### 一张表拆成两页，怎么拼回一张？Markdown 和 HTML 能选吗？
+
+想合并跨页表格，把[跨页表格输出](/xparse/v1/parse-config)设为 `element_merge_mode: merged`；还要映射原页，就读取 `source_regions`。`table_view` 只选 Markdown 结果中表格用 HTML 还是 Markdown 表示，不负责合并。需要单元格结构时再开启 `include_table_structure`。
+
+### 能定位印章吗？能直接拿到印章里的文字吗？
+
+可以从[解析结果](/xparse/v1/parse-response)找图片元素中的 `sub_type: stamp` 和坐标，定位印章。定位到印章不等于章中文字已正确识别。要读印章文字、形状或类型，先用实际样本确认接口返回，不把元素命中当成文字读取成功。
+
+### 可以把手写签名挑出来吗？导出 Word 时能不带手写吗？
+
+在解析时开启 `include_inline_objects`，从返回的 `objects` 中找 `handwriting`。如果是**导出 Word**时想去掉手写，不是关闭识别，而是按[Word 导出配置](/xparse/v1/parse-config)将 `handwritten_render` 设为 `2`。
+
+### 如何拿到每个字的坐标和置信度？坐标怎么画回原图？
+
+开启 `include_char_details`，查看[字符坐标、置信度和候选字](/xparse/v1/parse-response)。新版坐标是相对页面宽高的比例：画回图上时，x 乘显示宽度，y 乘显示高度。不再把旧版 DPI 和像素坐标的逻辑原样套过来。
+
+### 横版 PDF 能打开，但文字框画歪了，怎么检查？
+
+先把坐标叠到解析返回的**同一页图片**上，核对图片宽高和朝向。举例：1600 × 1000 的图片上，归一化点 `(0.125, 0.2)` 对应 `(200, 200)`；图片等比缩小一半后，应当画在 `(100, 100)`。如果缩小才错位，检查标注层有没有跟着缩放，以及是否扣除了图片周围的留白。如果返图与原 PDF 朝向不同，先看[新版返回结构](/xparse/v1/parse-response)中的页面信息，别因为它是横版就再转一次。
+
+### 拿到了 image_id，怎么把原页图或文档插图下载下来？
+
+先区分要的是**整页图**还是**文档里的插图**。新版按[图片返回配置](/xparse/v1/parse-config)启用对应选项，再按[返回结构](/xparse/v1/parse-response)读取图片数据；旧版返回图片 ID 的下载和保存方式，见[获取图片并持久化](/xparse/parse-getimage)，不要把旧版下载路径套到新版。
+
+### PDF 转 Word 为什么只导出了第一页？
+
+先确认是在线转换还是 API 导出，以及转换时选的是全部页面，还是只选了一页。如果你调用新版同步解析，检查[页码范围与导出配置](/xparse/v1/parse-config)以及 `docx` 导出结果。下载后搜第二页或末页的独有文字，确认内容是否真的丢了：Word 会重新排版，页数不一定与原 PDF 相同。确认漏内容后，排查时请带上转换入口、所选页码和请求 ID（如果有）。
+
+## 我要处理票据或查发票真伪
+
+### 增值税专票、全电票、火车票，应该用哪个识别接口？
+
+要从票面提取字段，先看[通用票据识别](/api-reference/endpoint/bill)和[支持票种清单](/bill/product-manual)。如果是医疗结算单、费用明细、检验报告等，先看[医疗票据识别](/api-reference/endpoint/medical-bill)。需要的是票据真伪，而不是票面字段，则用发票验真。
+
+### 医疗票据支持全国所有城市吗？
+
+现有[票据手册](/bill/product-manual)按票种列覆盖，没有逐城市的全覆盖承诺。接入前用目标城市、票种和版式的样本试跑，重点看自己要用的字段；不要拿某个城市的样本结果推断所有地区都适用。
+
+### 发票验真需要哪些参数？刚开出的全电票为什么查不到？
+
+[发票验真 API](https://www.textin.com/document/verify_vat)要求发票号码和开票日期（`YYYYMMDD`）。发票代码、校验码、金额是否必填以及金额取含税还是不含税，要按票种的参数表填写。当天开具的发票按接口说明次日再查。OCR 识别成功不代表发票是真的，最终看验真接口的业务结果。
