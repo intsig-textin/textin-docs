@@ -80,7 +80,8 @@
                 "pages": [
                   "xparse/charge",
                   "xparse/schema-migration",
-                  "xparse/api-migration"
+                  "xparse/api-migration",
+                  "xparse/common-questions"
                 ]
               }
             ]
